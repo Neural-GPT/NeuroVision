@@ -1,76 +1,59 @@
-<p align="center"><img src="assets/banner.svg" alt="Orbital-X: exoplanet orbit fitting from radial velocities" width="100%"></p>
+<p align="center"><img src="assets/banner.svg" alt="NeuroVision: retrieving viewed images from EEG" width="100%"></p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/Python-0a0a14?style=for-the-badge&logo=python&logoColor=00f0ff" alt="Python">
-<img src="https://img.shields.io/badge/PyTorch-0a0a14?style=for-the-badge&logo=pytorch&logoColor=ff2bd6" alt="PyTorch">
-<img src="https://img.shields.io/badge/fits-1%2C200-00f0ff?style=for-the-badge&labelColor=0a0a14" alt="1,200 fits">
-<img src="https://img.shields.io/badge/checks-10%2F10-fcee0a?style=for-the-badge&labelColor=0a0a14" alt="10 of 10 checks passed">
+<img src="https://img.shields.io/badge/PyTorch-1d4ed8?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch">
+<img src="https://img.shields.io/badge/Google%20Colab-0b1b3a?style=flat-square&logo=googlecolab&logoColor=white" alt="Google Colab">
+<img src="https://img.shields.io/badge/top--1-18.6%25-06b6d4?style=flat-square&labelColor=0b1b3a" alt="Top-1 18.6%">
+<img src="https://img.shields.io/badge/top--5-43.8%25-6d28d9?style=flat-square&labelColor=0b1b3a" alt="Top-5 43.8%">
 </p>
 
-## `⟫ 01 // MISSION`
+## 🔷 The idea
 
-A planet makes its star wobble. We see that wobble as a change in the star's speed toward or away from us, called **radial velocity (RV)**. From those measurements we can work out the planet's orbit.
+A person looks at a picture while **EEG** sensors record their brain activity. **From that recording alone, can we find the picture they saw?**
 
-**Orbital-X asks: do neural methods fit these orbits better than classic least squares?**
+NeuroVision searches 200 images from object concepts it never saw in training (*zero-shot retrieval*). It uses the public **THINGS-EEG2** dataset.
 
-> [!IMPORTANT]
-> **Short answer: not in this benchmark.** Least squares was more accurate where the true orbit is known. On real stars there was no statistically clear winner.
+> [!NOTE]
+> This decodes previously recorded EEG. It is not mind reading or a real-time brain-computer interface.
 
-## `⟫ 02 // PIPELINE`
+## 🔷 How it works
 
-<img src="assets/pipeline.svg" alt="Data goes to shared first guesses, then least squares, PINN and Neural ODE, then scoring" width="100%">
+<img src="assets/pipeline.svg" alt="EEG goes through a CNN and images through ResNet-50 into a shared space, then 200 images are ranked" width="100%">
 
-All three methods start from the same guesses. For each star, the restart with the lowest training χ² is kept.
+The model learns to place a brain recording close to the image that caused it. At test time, it ranks all 200 images by that closeness.
 
-## `⟫ 03 // RESULTS`
+## 🔷 Results
 
-<img src="assets/results.svg" alt="Median error by method for synthetic and real data" width="100%">
+<img src="assets/results.svg" alt="CNN 18.6% top-1 and 43.8% top-5; ridge baseline 14.2% top-1; chance 0.5% and 2.5%" width="100%">
 
-| Metric (median) | Least squares | PINN | Neural ODE |
-|:--|--:|--:|--:|
-| Synthetic: eccentricity error | **0.032** | 0.062 | 0.049 |
-| Synthetic: orbits recovered¹ | **95%** | 90% | 92.5% |
-| Real: orbits recovered¹ | **52.5%** | 40% | 47.5% |
+- **18.6% top-1**, about 37 times better than random guessing.
+- **43.8% top-5**: the right image is often among the first five.
+- **+4.5 points** over a ridge-regression (linear) baseline at 14.2% top-1.
 
-<sub>¹ Period within 2% and amplitude K within 25%. For real stars the comparison is with published values, which are estimates and not ground truth.</sub>
+### When does the brain signal matter?
 
-**How to read this**
+<img src="assets/timeline.svg" alt="The signal is concentrated in the first 400 ms" width="100%">
 
-- **Synthetic data:** least squares was closer to the true curve than the PINN on 27 of 40 systems, and than the Neural ODE on 28 of 40 (Wilcoxon p < 0.001).
-- **Real data:** the PINN has the lowest median RMSE, but least squares still did better on 24 of 40 stars. The difference is not significant (p = 0.41).
+## 🔷 Experiments
 
-<details>
-<summary><b>⟫ Example fits (synthetic), including a miss</b></summary>
-<br>
-
-<img src="assets/example_fits.png" alt="Fitted RV curves for three synthetic systems" width="100%">
-
-In the top panel, all three methods miss the sharp dips of the true orbit.
-</details>
-
-## `⟫ 04 // RUN IT`
-
-```bash
-pip install numpy pandas scipy astropy matplotlib torch torchdiffeq jupyter
-jupyter notebook Orbital_X_simple.ipynb
-```
-
-Run all cells in order. A GPU is recommended. Finished fits are saved as checkpoints, so an interrupted run resumes where it stopped.
-
-| Output (in `orbitalx_simple/`) | Contents |
+| Experiment | Question |
 |:--|:--|
-| `report.html` | full report with all graphs |
-| `final_metrics.csv` | summary table |
-| `all_fits.csv` | every individual fit |
-| `checks.csv` | the 10 correctness checks |
+| Ridge baseline | Does the CNN beat a simple linear model? |
+| Time windows | Which part of the signal carries the information? |
+| Multi-window encoder | Does mean or attention pooling help? |
+| Leave-one-subject-out | Does it work on a person it never trained on? |
+| Shuffled labels | Does accuracy fall to chance when pairs are broken? |
 
-<sub>On Google Colab, outputs go to <code>MyDrive/OrbitalX_simple/</code>. Real data is downloaded from the <a href="https://exoplanetarchive.ipac.caltech.edu">NASA Exoplanet Archive</a>.</sub>
+Settings are chosen on separate validation concepts, never on the test images. Comparisons between methods use paired permutation tests across subjects.
 
-## `⟫ 05 // LIMITS`
+## 🔷 Run it
 
-- One planet per star; no stellar activity, extra jitter or instrument offsets.
-- Neural methods use validation points to pick checkpoints; least squares does not.
-- Training budgets differ between methods and were not tuned per star.
-- The real sample was filtered to favour clear signals.
+1. Open `NeuroVision.ipynb` in Google Colab.
+2. Select **Runtime → Change runtime type → T4 GPU**.
+3. Click **Run all**. For a short trial, set `SUBJECTS = [1, 2, 3]`.
 
-<p align="center"><code>// END OF TRANSMISSION //</code></p>
+The first run downloads about 10 GB. Finished runs are cached, so you can resume after a disconnect. Results are saved to `MyDrive/NeuroVisionLite/`.
+
+## 🔷 Data
+
+[THINGS-EEG2](https://osf.io/anp5v/): 10 subjects, 17 channels over the back of the head. The EEG is released under CC BY 4.0; the [images](https://osf.io/y63gw/) are for research use only.
